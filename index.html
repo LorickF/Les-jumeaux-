@@ -1450,11 +1450,12 @@ const key=c=>c.join('.');
 const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
 let local=false,lnames=['','',''],lsel=null,demo=false,room=null,roomFail=false,me=null,hostMode=false,G=null,deck=[],seen={},seq=Date.now(),sel=null,gsel=null,dl=0;
-let name=ls.get('jum_nm')||'',joined=!!ls.get('jum_j');
-let pid=ls.get('jum_pid');if(!pid){pid='p'+Math.random().toString(36).slice(2,10);ls.set('jum_pid',pid)}
+const AS=(new URLSearchParams(location.search).get('as')||'').replace(/[^a-z0-9]/gi,'').slice(0,6),SK=k=>AS?k+'_'+AS:k;
+let name=ls.get(SK('jum_nm'))||'',joined=!!ls.get(SK('jum_j'));
+let pid=ls.get(SK('jum_pid'));if(!pid){pid='p'+Math.random().toString(36).slice(2,10);ls.set(SK('jum_pid'),pid)}
 let slow=false,pendAct=null,code=(new URLSearchParams(location.search).get('r')||'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,5),noWrite=false,liveAt=0,lastPub='';
 $('nm').value=name;
-$('nm').addEventListener('input',e=>{name=e.target.value.trim().slice(0,14);ls.set('jum_nm',name);room&&room.presence({nm:name}).catch(()=>{});if(hostMode&&G&&G.ph==='lobby'){syncPeers();pub()}render()});
+$('nm').addEventListener('input',e=>{name=e.target.value.trim().slice(0,14);ls.set(SK('jum_nm'),name);room&&room.presence({nm:name}).catch(()=>{});if(hostMode&&G&&G.ph==='lobby'){syncPeers();pub()}render()});
 
 /* ---------- lecture de l'état ---------- */
 function hostPeer(){return room?room.peers().find(p=>!p.sameTab&&p.presence&&p.presence.g&&p.presence.g.pl):null}
@@ -1471,20 +1472,21 @@ function gsig(g){return JSON.stringify([g.ph,g.rd,g.k,g.d,g.bets,g.vt,g.pend,g.m
 function pub(){if(!hostMode)return;if(demo||local)return;ls.set('jum_host',{G,deck,at:Date.now()});while(JSON.stringify(G).length>3800&&G.msg.length>1)G.msg.pop();G.left=dl?Math.max(0,dl-Date.now()):0;const sg=JSON.stringify({...G,t:0,left:0});if(sg===lastPub)return;lastPub=sg;room.presence({g:G}).catch(e=>console.warn(e))}
 function due(s){if(slow&&s>=3)s=Math.round(s*1.7);dl=Date.now()+s*1000;G.t=Math.ceil(s)}
 // Familles : chaque carte prend 3 mots de 3 familles différentes. Le niveau choisit combien de familles sont en jeu.
-function famCards(t){const T=TH[t];if(!G.fs)G.fs={};
+function famCards(t,mul){const T=TH[t];if(!G.fs)G.fs={};
   if(!G.fs[t]){const n=Math.min(T.nf,[0,10,15,99][G.lv]||15);G.fs[t]=shuf([...Array(T.nf).keys()]).slice(0,n)}
-  const on=G.fs[t],pass=Math.max(1,Math.round(T.w.length/on.reduce((s,k)=>s+T.fi.filter(f=>f===k).length,0))),out=[];
+  const on=G.fs[t],pass=Math.max(1,Math.round((mul||1)*T.w.length/on.reduce((s,k)=>s+T.fi.filter(f=>f===k).length,0))),out=[];
   for(let r=0;r<pass;r++){const bk={};on.forEach(k=>bk[k]=shuf(T.w.map((_,i)=>i).filter(i=>T.fi[i]===k)));
     for(;;){const av=on.filter(k=>bk[k].length).sort((a,b)=>bk[b].length-bk[a].length+(Math.random()-.5));if(av.length<3)break;
       const pick=av.slice(0,Math.min(av.length,5));shuf(pick);out.push([t,bk[pick[0]].pop(),bk[pick[1]].pop(),bk[pick[2]].pop()])}}
   return shuf(out)}
 function mkDeck(first){
   const d=[];
-  (G.th.length===1?[G.th[0],G.th[0]]:G.th).forEach(t=>famCards(t).forEach(c=>d.push(c)));
+  G.th.forEach(t=>famCards(t,G.th.length===1?2:1).forEach(c=>d.push(c)));
   if(G.gold!==0)shuf([0,1,2,3,4].filter(k=>k!==0||(G.pl.length>=5&&!local))).slice(0,3).forEach(k=>d.push([98,k]));
   shuf(d);if(G.apo!==0&&first)for(let k=0;k<2;k++)d.splice(Math.random()*d.length*.96|0,0,[97,0]);return d;
 }
-function drawTo(p){if(p.h.length>=12)return;if(!deck.length)deck=mkDeck();const c=deck.pop(),i=G.pl.indexOf(p);
+function handOk(p,c){if(!isW(c))return true;const ws=new Set();p.h.forEach(x=>{if(isW(x))for(let k=1;k<4;k++)ws.add(x[0]+'.'+x[k])});for(let k=1;k<4;k++)if(ws.has(c[0]+'.'+c[k]))return false;return true}
+function drawTo(p){if(p.h.length>=12)return;if(!deck.length)deck=mkDeck();let j=deck.length-1;for(let k=deck.length-1;k>=Math.max(0,deck.length-15);k--)if(handOk(p,deck[k])){j=k;break}const c=deck.splice(j,1)[0],i=G.pl.indexOf(p);
   if(c[0]===97){if(G.nukeBy==null)G.nukeBy=i;return}
   if(c[0]===98){G.gd=(G.gd||0)+1;if(c[1]===2){giveShield(i);return}}
   p.h.push(c)}
@@ -1530,7 +1532,7 @@ function startGame(){
   G.th=(G.th||[]).filter(t=>TH[t]);if(!G.th.length)G.th=[0];
   if(G.pl.length<3||G.th.length<1||G.th.length>2)return;
   G.fs=null;deck=mkDeck(true);G.pl.forEach(p=>{p.h=[];p.off=false});
-  const NC=G.pl.length<=4?7:G.pl.length<=6?6:5;const dealW=p=>{let ix=deck.findIndex(isW);if(ix<0){deck=deck.concat(mkDeck());ix=deck.findIndex(isW)}p.h.push(deck.splice(ix,1)[0])};for(let k=0;k<NC;k++)G.pl.forEach(dealW);const sp=deck.filter(c=>c[0]===98).length,wn=deck.filter(isW).length+G.pl.length*NC,nx=Math.round(G.pl.length*NC*sp/wn);const xs=[];for(let k=0;k<nx;k++){const ix=deck.findIndex(c=>c[0]===98);if(ix<0)break;xs.push([G.pl.indexOf(rnd(G.pl)),deck.splice(ix,1)[0]])}G.endAt=Date.now()+20*60e3;G.nv=6+(Math.random()*2|0);G.mn=20;G.warn=0;
+  const NC=G.pl.length<=4?7:G.pl.length<=6?6:5;const dealW=p=>{let ix=deck.findIndex(c=>isW(c)&&handOk(p,c));if(ix<0)ix=deck.findIndex(isW);if(ix<0){deck=deck.concat(mkDeck());ix=deck.findIndex(isW)}p.h.push(deck.splice(ix,1)[0])};for(let k=0;k<NC;k++)G.pl.forEach(dealW);const sp=deck.filter(c=>c[0]===98).length,wn=deck.filter(isW).length+G.pl.length*NC,nx=Math.round(G.pl.length*NC*sp/wn);const xs=[];for(let k=0;k<nx;k++){const ix=deck.findIndex(c=>c[0]===98);if(ix<0)break;xs.push([G.pl.indexOf(rnd(G.pl)),deck.splice(ix,1)[0]])}G.endAt=Date.now()+20*60e3;G.nv=6+(Math.random()*2|0);G.mn=20;G.warn=0;
   G.nuke=0;Object.assign(G,{link:{},shield:{},pm:{},acc:{},sw:{},gb:null,nukeBy:null,paused:0,lastA:null,rd:1,rest:[],d:null,bets:[],vt:{},ev:null,msg:[],pend:[],win:null,ph:'open'});xs.forEach(([i,c])=>{if(c[1]===2)giveShield(i);else G.pl[i].h.push(c)});G.gd=xs.length;G.ev=null;dl=0;G.t=0;
 }
 function forced(txt){
@@ -1787,8 +1789,8 @@ function lobby(g,mi){
   app.querySelectorAll('[data-lv]').forEach(b=>b.onclick=()=>{G.lv=+b.dataset.lv;pub();render()});
   on('cplink',()=>{const u=location.origin+location.pathname+'?r='+code;if(navigator.share){navigator.share({title:'Jumeaux',text:'Rejoins ma partie de Jumeaux',url:u}).catch(()=>{})}else{try{navigator.clipboard.writeText(u);$('cplink').textContent='Lien copié ✓'}catch(e){}}});
   on('start',()=>{if(demo)G.pl[0].n=name||'Toi';startGame();pub();render()});on('qdemo',stopDemo);on('qlocal',()=>{G=null;dl=0;render()});
-  on('join',()=>{joined=true;ls.set('jum_j',1);room.presence({nm:name,j:1}).catch(()=>{});render()});
-  on('leave',()=>{joined=false;ls.set('jum_j',0);room.presence({j:0}).catch(()=>{});render()});
+  on('join',()=>{joined=true;ls.set(SK('jum_j'),1);room.presence({nm:name,j:1}).catch(()=>{});render()});
+  on('leave',()=>{joined=false;ls.set(SK('jum_j'),0);room.presence({j:0}).catch(()=>{});render()});
 }
 const SHSVG='<svg class="ic" viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5z" fill="currentColor"/></svg>';
 const LKSVG='<svg class="ic" viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';

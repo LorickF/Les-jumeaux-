@@ -1689,6 +1689,18 @@ function cardHTML(c,attr='',cls=''){
   const t=TH[c[0]];
   return `<button class="c ${cls}" style="background:${t.c}" ${attr}><small>${esc(t.n)}</small><ul>${c.slice(1).map(i=>`<li>${esc(t.w[i])}</li>`).join('')}</ul></button>`;
 }
+// Mise à jour en douceur : on ne remplace que ce qui change, les boutons restent sous le doigt.
+(function(){const el=typeof document!=='undefined'&&document.getElementById&&document.getElementById('app');if(!el||typeof Element==='undefined'||typeof el.attributes==='undefined')return;const D=Object.getOwnPropertyDescriptor(Element.prototype,'innerHTML');
+  function mo(a,b){if(a.nodeType!==b.nodeType||a.nodeName!==b.nodeName){a.replaceWith(b);return}
+    if(a.nodeType===3||a.nodeType===8){if(a.data!==b.data)a.data=b.data;return}if(a.nodeType!==1)return;
+    for(const t of [...a.attributes])if(!b.hasAttribute(t.name))a.removeAttribute(t.name);
+    for(const t of [...b.attributes])if(a.getAttribute(t.name)!==t.value)a.setAttribute(t.name,t.value);
+    if(a.tagName==='INPUT'||a.tagName==='TEXTAREA'){if(document.activeElement!==a&&a.value!==b.value)a.value=b.value;if('disabled' in b)a.disabled=b.disabled}
+    if(a.tagName==='BUTTON')a.disabled=b.disabled;
+    kids(a,b)}
+  function kids(a,b){const ac=[...a.childNodes],bc=[...b.childNodes];for(let i=0;i<bc.length;i++){if(i<ac.length)mo(ac[i],bc[i]);else a.appendChild(bc[i])}for(let i=bc.length;i<ac.length;i++)ac[i].remove()}
+  Object.defineProperty(el,'innerHTML',{configurable:true,get(){return D.get.call(this)},set(v){const t=document.createElement('template');t.innerHTML=v;kids(this,t.content)}});
+})();
 let holdR=false,needR=false;
 document.addEventListener('touchstart',e=>{if(e.target.closest&&e.target.closest('.hs'))holdR=true},{passive:true,capture:true});
 const relR=()=>{if(!holdR)return;setTimeout(()=>{holdR=false;if(needR){needR=false;render()}},350)};
@@ -1956,7 +1968,7 @@ function localSetup(){
   <button class="main" id="lgo">Continuer</button>
   <div style="margin-top:10px"><button class="ghost" id="lquit" style="width:100%">Retour au mode en ligne</button></div>
   <p class="sub">Le téléphone passe de main en main : chacun choisit sa carte quand c'est à lui. Destin lié est retiré dans ce mode (impossible de garder le secret).</p>${rules()}`;
-  app.querySelectorAll('[data-ln]').forEach(e=>e.addEventListener('input',()=>{lnames[e.dataset.ln]=e.value}));
+  app.querySelectorAll('[data-ln]').forEach(e=>e.oninput=()=>{lnames[e.dataset.ln]=e.value});
   on('ladd',()=>{lnames.push('');render()});on('lrm',()=>{lnames.pop();render()});on('lquit',stopLocal);
   on('lgo',()=>{const ns=lnames.map((n,i)=>n.trim().slice(0,14)||'Joueur '+(i+1));G={ph:'lobby',pl:ns.map((n,i)=>({n,p:'L'+i,h:[],w:0})),th:shuf([1,2,3,4,5,6]).slice(0,2).sort(),lv:2,rd:0,msg:[],rest:[],c:Date.now()};render()});
 }

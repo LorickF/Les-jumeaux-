@@ -46,15 +46,7 @@ body:has(.top) .credit{display:none}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script>
 /* ====== COLLE ICI LA CONFIG DE TON PROJET FIREBASE ====== */
-const FIREBASE_CONFIG = {
-  apiKey: "AIzaSyBrzryfRHdYAakuPOgqsQ0PP5LuXnUqQeQ",
-  authDomain: "jumeaux-af1ef.firebaseapp.com",
-  databaseURL: "https://jumeaux-af1ef-default-rtdb.europe-west1.firebasedatabase.app",
-  projectId: "jumeaux-af1ef",
-  storageBucket: "jumeaux-af1ef.firebasestorage.app",
-  messagingSenderId: "889847504658",
-  appId: "1:889847504658:web:1542d3689e33d92e531dcb"
-};
+const FIREBASE_CONFIG = {apiKey:"AIzaSyBrzryfRHdYAakuPOgqsQ0PP5LuXnUqQeQ",authDomain:"jumeaux-af1ef.firebaseapp.com",databaseURL:"https://jumeaux-af1ef-default-rtdb.europe-west1.firebasedatabase.app",projectId:"jumeaux-af1ef",storageBucket:"jumeaux-af1ef.firebasestorage.app",messagingSenderId:"889847504658",appId:"1:889847504658:web:1542d3689e33d92e531dcb"};
 </script>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon.png">
@@ -1397,6 +1389,15 @@ input{font:inherit;font-size:16px;width:100%;padding:12px;border-radius:12px;bor
 .c li.wx{text-decoration:line-through;opacity:.4}
 .wb{all:unset;cursor:pointer;display:block;width:100%;min-height:34px;line-height:34px;text-decoration:underline dotted 2px;text-underline-offset:4px}
 .pickme{outline:3px solid var(--acc);outline-offset:3px}
+.mybet{display:grid;gap:4px;text-align:center;border-radius:18px;padding:14px 14px 12px;margin:12px 0;border:3px solid #fbf3e4;box-shadow:0 6px 0 rgba(0,0,0,.25);animation:betIn .28s ease-out}
+.mybet span{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.75}
+.mybet b{font-family:"Archivo Black";font-size:clamp(26px,8vw,34px);line-height:1.1}
+.mybet small{font-size:13px;font-weight:700;line-height:1.35;opacity:.85}
+.mybet.eq{background:var(--acc);color:#0e2b28}
+.mybet.no{background:#fbf3e4;color:#8c1427}
+.mybet.gold{background:#f2c14e;color:#2a1a00;border-color:#fff3c4}
+@keyframes betIn{from{transform:scale(.9);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.mybet{animation:none}}
 .goldbet{background:#f2c14e;color:#2a1a00;border-radius:12px;padding:10px 12px;margin:10px 0;font-size:14px;font-weight:800}
 .chip.gch{background:#f2c14e;color:#2a1a00}
 .acc{width:100%;margin-top:12px;min-height:42px;font-size:14px}
@@ -1449,7 +1450,7 @@ const GOLD=[{n:'Destin lié',d:'En secret : choisis quelqu\'un. Jusqu\'à la fin
 const key=c=>c.join('.');
 const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
-let local=false,lnames=['','',''],lsel=null,demo=false,room=null,roomFail=false,me=null,hostMode=false,G=null,deck=[],seen={},seq=Date.now(),sel=null,gsel=null,dl=0;
+let local=false,lnames=['','',''],lsel=null,demo=false,room=null,roomFail=false,me=null,hostMode=false,G=null,deck=[],seen={},seq=Date.now(),sel=null,gsel=null,dl=0,myBet=null,curRd=0;
 const AS=(new URLSearchParams(location.search).get('as')||'').replace(/[^a-z0-9]/gi,'').slice(0,6),SK=k=>AS?k+'_'+AS:k;
 let name=ls.get(SK('jum_nm'))||'',joined=!!ls.get(SK('jum_j'));
 let pid=ls.get(SK('jum_pid'));if(!pid){pid='p'+Math.random().toString(36).slice(2,10);ls.set(SK('jum_pid'),pid)}
@@ -1807,6 +1808,7 @@ function lobby(g,mi){
 const SHSVG='<svg class="ic" viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5z" fill="currentColor"/></svg>';
 const LKSVG='<svg class="ic" viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
 let accSel=null,ackd={};
+function betCard(v,gold,u,short){const eq=v==='eq';return `<div class="mybet ${eq?'eq':'no'} ${gold?'gold':''}"><span>${gold?'★ Ton pari doré':'Ton pari'}</span><b>${eq?'= Même mot':'✗ Raté'}</b>${short?'':`<small>${gold?`Juste : tu jettes 1 carte · Faux : tu pioches et bois ${gz(2*u)}`:`Juste : tu distribues ${gz(u)} · Faux : tu bois ${gz(u)}`}</small>`}</div>`}
 function cardW(c,w,tap,big){
   if(!c)return '<div class="empty">?</div>';if(!isW(c))return cardHTML(c);
   const t=TH[c[0]];
@@ -1849,15 +1851,17 @@ function game(g,mi){
   else if(g.ph==='pick')h+=duo();
   else if(g.ph==='think'){
     h+=duo();
-    const mine=g.bets.find(b=>b[0]===mi),gold=g.gb===mi;
+    curRd=g.rd;const mine=g.bets.find(b=>b[0]===mi)||(myBet&&myBet.rd===g.rd?[mi,myBet.v]:null),gold=g.gb===mi;
+    if(spect&&mine)h+=betCard(mine[1],gold,u);
     if(spect&&!mine)h+=`<div class="two"><button class="pill" data-bet="eq">= Même mot</button><button class="pill" data-bet="no">✗ Raté</button></div>${gold?`<div class="goldbet">Pari doré pour toi : juste, tu jettes 1 carte · faux, tu pioches et bois ${gz(2*u)}</div>`:`<p class="hint">Juste : tu distribues ${gz(u)} · faux : tu bois ${gz(u)}</p>`}`;
-    if(g.bets.length)h+=`<div class="chips">${g.bets.map(([i,v,gb])=>`<span class="chip ${gb?'gch':''}"><b>${nm(i)}</b> ${v==='eq'?'=':'✗'}</span>`).join('')}</div>`;
+    if(g.bets.some(b=>b[0]!==mi))h+=`<div class="chips">${g.bets.filter(b=>b[0]!==mi).map(([i,v,gb])=>`<span class="chip ${gb?'gch':''}"><b>${nm(i)}</b> ${v==='eq'?'=':'✗'}</span>`).join('')}</div>`;
   }else if(g.ph==='count'){
     h+=g.k===9?`<div class="count say" style="font-size:clamp(30px,9vw,50px)">À voix haute : 1, 2, 3… dites-le !</div>`:g.k<4?`<div class="count">${g.k}</div>`:`<div class="count say">Dites-le !</div>`;
     h+=duo();
   }else if(g.ph==='vote'){
     const vs=voters(g),n=vs.filter(j=>g.vt&&j in g.vt).length,mv=g.vt&&g.vt[mi];
     h+=duo();
+    {const mb=g.bets.find(b=>b[0]===mi);if(mb)h+=betCard(mb[1],mb[2],u,1)}
     if(P&&vs.includes(mi))h+=`<div class="two"><button class="${mv===1?'main':'pill'}" data-vote="1">Même mot</button><button class="${mv===0?'main':'pill'}" data-vote="0">Raté</button></div>`;
     h+=`<p class="hint">${n}/${vs.length} votes · un mot choisi ou le nom du thème = raté</p>`;
   }else if(g.ph==='res'){
@@ -1905,7 +1909,7 @@ function game(g,mi){
   app.querySelectorAll('[data-sel]').forEach(b=>b.onclick=()=>{sel=sel===b.dataset.sel?null:b.dataset.sel;render()});
   on('swap',()=>{if(sel){send('swap',sel);sel=null;render()}});
   on('pose',()=>{if(sel){send('pose',sel);sel=null;render()}});
-  app.querySelectorAll('[data-bet]').forEach(b=>b.onclick=()=>send('bet',b.dataset.bet));
+  app.querySelectorAll('[data-bet]').forEach(b=>b.onclick=()=>{myBet={rd:curRd,v:b.dataset.bet};send('bet',b.dataset.bet)});
   app.querySelectorAll('[data-vote]').forEach(b=>b.onclick=()=>send('vote',+b.dataset.vote));
   app.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>send('x',b.dataset.x));
   app.querySelectorAll('[data-mj]').forEach(b=>b.onclick=()=>send('mj',1));
